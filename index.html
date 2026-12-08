@@ -2836,18 +2836,15 @@
       <div class="modal-field">
         <label class="modal-label">Assign to <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted);font-size:var(--fs-xs)">(select one or more — first to complete removes it from all)</span></label>
         <div class="assignee-pills" id="assignee-checkboxes" onchange="updateLabDatesRow()">
-          <label class="assignee-pill"><input type="checkbox" name="assignee" value="Bella"><span>Bella</span></label>
+          <label class="assignee-pill"><input type="checkbox" name="assignee" value="Front Desk"><span>Front Desk</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Bree"><span>Bree</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Christy"><span>Christy</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Dr. Hodson"><span>Dr. Hodson</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Dr. Meyers"><span>Dr. Meyers</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Jenna"><span>Jenna</span></label>
-          <label class="assignee-pill"><input type="checkbox" name="assignee" value="Mandy"><span>Mandy</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Oshyn"><span>Oshyn</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Scott"><span>Scott</span></label>
-          <label class="assignee-pill"><input type="checkbox" name="assignee" value="Tiara"><span>Tiara</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Peptides"><span>Peptides</span></label>
-          <label class="assignee-pill"><input type="checkbox" name="assignee" value="Scheduling"><span>📅 Scheduling</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Repair &amp; Clear/Apex"><span>Repair &amp; Clear/Apex</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Labs"><span>Labs</span></label>
         </div>
@@ -4341,21 +4338,25 @@ const STAFF = [
   // rather than an actual team member — those are excluded from the
   // comment-author dropdown (you can't leave a comment "as Labs").
   // color/bg = dark-theme values, colorLight/bgLight = light-theme values.
-  { name: 'Bella', initials: 'BE', color: '#5ee6f2', bg: 'rgba(14,124,134,0.22)', colorLight: '#0e7c86', bgLight: '#e3f3f4', isPerson: true },
+  { name: 'Front Desk', initials: 'FD', color: '#6eb4e2', bg: 'rgba(41,128,185,0.22)', colorLight: '#2980b9', bgLight: '#e8f4fd', isPerson: false },
   { name: 'Bree', initials: 'BR', color: '#d17fc2', bg: 'rgba(156,59,138,0.22)', colorLight: '#9c3b8a', bgLight: '#f9eaf7', isPerson: true },
   { name: 'Christy', initials: 'CH', color: '#64a9ec', bg: 'rgba(24,95,165,0.22)', colorLight: '#185fa5', bgLight: '#e6f1fb', isPerson: true },
   { name: 'Dr. Hodson', initials: 'DH', color: '#7e74dc', bg: 'rgba(91,79,207,0.22)', colorLight: '#5b4fcf', bgLight: '#eeedfe', isPerson: true },
   { name: 'Dr. Meyers', initials: 'DM', color: '#63edcb', bg: 'rgba(15,110,86,0.22)', colorLight: '#0f6e56', bgLight: '#e1f5ee', isPerson: true },
   { name: 'Jenna', initials: 'JE', color: '#d47c99', bg: 'rgba(153,53,86,0.22)', colorLight: '#993556', bgLight: '#fbeaf0', isPerson: true },
-  { name: 'Mandy', initials: 'MA', color: '#5fd0a0', bg: 'rgba(30,140,100,0.22)', colorLight: '#1e8c64', bgLight: '#e2f5ec', isPerson: true },
   { name: 'Oshyn', initials: 'OS', color: '#a3eb66', bg: 'rgba(59,109,17,0.22)', colorLight: '#3b6d11', bgLight: '#eaf3de', isPerson: true },
   { name: 'Scott', initials: 'SC', color: '#eebb63', bg: 'rgba(196,134,26,0.22)', colorLight: '#c4861a', bgLight: '#fdf3e0', isPerson: true },
-  { name: 'Tiara', initials: 'TI', color: '#e88a8a', bg: 'rgba(184,50,50,0.22)', colorLight: '#b83232', bgLight: '#fbe9e9', isPerson: true },
   { name: 'Peptides', initials: 'PE', color: '#df9172', bg: 'rgba(184,86,46,0.22)', colorLight: '#b8562e', bgLight: '#fdece3', isPerson: false },
-  { name: 'Scheduling', initials: '📅', color: '#6eb4e2', bg: 'rgba(41,128,185,0.22)', colorLight: '#2980b9', bgLight: '#e8f4fd', isPerson: false },
   { name: 'Repair & Clear/Apex', initials: 'RC', color: '#dfbb71', bg: 'rgba(122,92,30,0.22)', colorLight: '#7a5c1e', bgLight: '#f7efdc', isPerson: false },
   { name: 'Labs', initials: 'LB', color: '#9f89c7', bg: 'rgba(107,79,160,0.22)', colorLight: '#6b4fa0', bgLight: '#f0eafb', isPerson: false },
 ];
+// Bella, Mandy and Tiara share the Front Desk column with the old Scheduling
+// column. Tasks already stored under those names are read as Front Desk, so
+// nothing in storage has to be rewritten. The three people keep their names in
+// the "who am I" dropdowns (PEOPLE).
+const FRONT_DESK_ALIASES = ['Bella', 'Mandy', 'Tiara', 'Scheduling'];
+function boardName(name) { return FRONT_DESK_ALIASES.includes(name) ? 'Front Desk' : name; }
+const PEOPLE = STAFF.filter(s => s.isPerson).map(s => s.name).concat('Bella', 'Mandy', 'Tiara').sort();
 function staffColor(s) { return isDarkTheme() ? s.color : s.colorLight; }
 function staffBg(s) { return isDarkTheme() ? s.bg : s.bgLight; }
 
@@ -4550,7 +4551,7 @@ function getStaffOrder() {
   try {
     const saved = localStorage.getItem('mc_col_order');
     if (saved) {
-      const parsed = JSON.parse(saved);
+      const parsed = [...new Set(JSON.parse(saved).map(boardName))];
       const allNames = STAFF.map(s => s.name);
       // Keep saved order for known names, append any new names at the end
       const filtered = parsed.filter(n => allNames.includes(n));
@@ -4626,7 +4627,7 @@ function getVisibleCols() {
   try {
     const saved = localStorage.getItem('mc_visible_cols');
     if (saved !== null) {
-      const parsed = JSON.parse(saved).filter(n => STAFF_NAMES.has(n));
+      const parsed = JSON.parse(saved).map(boardName).filter(n => STAFF_NAMES.has(n));
       visibleCols = new Set(parsed); // may be empty — that's a valid "all hidden" choice
       return visibleCols;
     }
@@ -4757,15 +4758,15 @@ function getTaskHolder(t) {
     // name (board edited mid-kickback, retyped staff name, etc.) must not
     // make the task vanish from every column. Falling back to the assignee
     // guarantees it always lands somewhere.
-    if (last && last.to && STAFF_NAMES.has(last.to)) return last.to;
+    if (last && last.to && STAFF_NAMES.has(boardName(last.to))) return boardName(last.to);
   }
-  return t.assignee;
+  return boardName(t.assignee);
 }
 // Returns the assignees as an array — handles legacy single-assignee tasks
 // (stored as t.assignee string) and new multi-assignee tasks (t.assignees array).
 function getAssignees(t) {
-  if (Array.isArray(t.assignees) && t.assignees.length > 0) return t.assignees;
-  if (t.assignee) return [t.assignee];
+  if (Array.isArray(t.assignees) && t.assignees.length > 0) return [...new Set(t.assignees.map(boardName))];
+  if (t.assignee) return [boardName(t.assignee)];
   return [];
 }
 function getSelectedAssignees() {
@@ -4985,7 +4986,7 @@ function renderKanban() {
     // Tasks currently sitting here because they got kicked back from
     // whoever they're normally assigned to — worth flagging separately
     // from this person's own open count.
-    const kickedToMeCount = openTasks.filter(t => getAssignees(t).length === 1 && t.assignee !== s.name).length;
+    const kickedToMeCount = openTasks.filter(t => getAssignees(t).length === 1 && boardName(t.assignee) !== s.name).length;
     // While a patient search is active, auto-expand "Completed" so a match
     // sitting in there isn't hidden behind the collapsed toggle. This only
     // affects display — it doesn't touch the user's manual toggle state,
@@ -5073,23 +5074,25 @@ function renderTaskCard(t, actingAs) {
   const isMultiAssignee = allAssignees.length > 1;
   // For multi-assignee tasks: show in all columns, no kickback routing
   // For single-assignee tasks: keep existing kickback-holder logic
-  const kickedToMe = !isMultiAssignee && t.assignee !== actingAs;
-  const otherParty = isMultiAssignee ? '' : (actingAs === t.assignee ? (t.assignedBy || '') : t.assignee);
-  const canKickBack = !isMultiAssignee && !!otherParty && otherParty !== actingAs;
+  const owner = boardName(t.assignee);
+  const kickedToMe = !isMultiAssignee && owner !== actingAs;
+  const otherParty = isMultiAssignee ? '' : (actingAs === owner ? (t.assignedBy || '') : owner);
+  // A kick back to someone who shares this column would go nowhere.
+  const canKickBack = !isMultiAssignee && !!otherParty && boardName(otherParty) !== actingAs;
   const coAssignees = isMultiAssignee ? allAssignees.filter(a => a !== actingAs) : [];
   const pri = t.priority || 'medium';
   const priLabel = pri === 'high' ? 'High' : pri === 'low' ? 'Low' : 'Medium';
   return `
     <div class="task-card card-pri-${pri} ${t.completed ? 'completed' : ''} ${t.pinned ? 'pinned' : ''}" id="card-${t.id}-${escapeHtml(actingAs).replace(/[^a-zA-Z0-9]/g,'')}" title="${priLabel} priority">
       ${t.pinned ? `<div class="pin-badge">❗ Most Important</div>` : ''}
-      ${kickedToMe ? `<div class="duplicate-tag" title="Originally assigned to ${escapeHtml(t.assignee)} — it's on your board now because of a kickback">Kicked back from ${escapeHtml(t.assignee)}'s board</div>` : ''}
+      ${kickedToMe ? `<div class="duplicate-tag" title="Originally assigned to ${escapeHtml(owner)} — it's on your board now because of a kickback">Kicked back from ${escapeHtml(owner)}'s board</div>` : ''}
       ${renderKickbackBanner(t, actingAs, otherParty)}
       <div class="task-card-top">
         <div class="task-check ${checked}" onclick="toggleTaskComplete('${t.id}','${escapeHtml(actingAs)}')" title="${t.completed ? 'Mark incomplete' : 'Mark complete'}"></div>
         <div class="task-desc-text">${escapeHtml(t.description)}</div>
       </div>
       ${kickedToMe
-        ? (t.assignee ? `<div class="task-assigned-by">Originally assigned to ${escapeHtml(t.assignee)}</div>` : '')
+        ? (owner ? `<div class="task-assigned-by">Originally assigned to ${escapeHtml(owner)}</div>` : '')
         : (t.assignedBy ? `<div class="task-assigned-by">Assigned by ${escapeHtml(t.assignedBy)}</div>` : '')}
       ${t.createdAt ? `<div class="task-created-at">Added ${formatTime(t.createdAt)}</div>` : ''}
       ${actingAs === 'Labs' && (t.labsSendDate || t.labDrawDate) ? `<div class="task-lab-dates">
@@ -5201,7 +5204,7 @@ function renderCommentSection(t, actingAs) {
       <div class="comment-author-row">
         <select class="comment-author-select" id="${commentAuthorId(t.id, actingAs)}" onchange="rememberCommentAuthor(this.value)">
           <option value="">— Commenting as… —</option>
-          ${STAFF.filter(s => s.isPerson).map(s => `<option value="${escapeHtml(s.name)}" ${s.name === defaultAuthor ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+          ${PEOPLE.map(n => `<option value="${escapeHtml(n)}" ${n === defaultAuthor ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
         </select>
       </div>
       <div class="comment-input-row">
@@ -5447,7 +5450,7 @@ function closeTaskModalOutside(e) {
 }
 
 // ── Kick-back modal ───────────────────────────────────────────────────────────
-// Some columns (Peptides, Scheduling, Repair & Clear/Apex, Labs) are work
+// Some columns (Front Desk, Peptides, Repair & Clear/Apex, Labs) are work
 // categories, not people — so when a kickback originates from one of them,
 // there's no real name attached to it otherwise. This shows an extra
 // required dropdown so whoever's actually doing it identifies themselves;
@@ -5465,8 +5468,8 @@ function setupKickbackActorField(fromName) {
   field.style.display = '';
   const remembered = getRememberedCommentAuthor();
   select.innerHTML = '<option value="">— Select staff member —</option>' +
-    STAFF.filter(s => s.isPerson).map(s =>
-      `<option value="${escapeHtml(s.name)}" ${s.name === remembered ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+    PEOPLE.map(n =>
+      `<option value="${escapeHtml(n)}" ${n === remembered ? 'selected' : ''}>${escapeHtml(n)}</option>`
     ).join('');
 }
 function getKickbackFrom(fromName) {
@@ -7844,7 +7847,7 @@ function openTppComments(patientId) {
   const from = document.getElementById('tpp-comment-from');
   const remembered = getRememberedCommentAuthor() || '';
   from.innerHTML = '<option value="">\u2014 Select your name \u2014</option>' +
-    STAFF.filter(s => s.isPerson).map(s => '<option value="' + escapeHtml(s.name) + '"' + (s.name === remembered ? ' selected' : '') + '>' + escapeHtml(s.name) + '</option>').join('');
+    PEOPLE.map(n => '<option value="' + escapeHtml(n) + '"' + (n === remembered ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('');
   document.getElementById('tpp-comment-text').value = '';
   const btn = document.getElementById('tpp-comment-submit-btn');
   btn.disabled = false; btn.textContent = 'Post Comment';
