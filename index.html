@@ -2837,6 +2837,7 @@
         <label class="modal-label">Assign to <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted);font-size:var(--fs-xs)">(select one or more — first to complete removes it from all)</span></label>
         <div class="assignee-pills" id="assignee-checkboxes" onchange="updateLabDatesRow()">
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Front Desk"><span>Front Desk</span></label>
+          <label class="assignee-pill"><input type="checkbox" name="assignee" value="Long Term Scheduling"><span>Long Term Scheduling</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Bree"><span>Bree</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Christy"><span>Christy</span></label>
           <label class="assignee-pill"><input type="checkbox" name="assignee" value="Dr. Hodson"><span>Dr. Hodson</span></label>
@@ -4339,6 +4340,7 @@ const STAFF = [
   // comment-author dropdown (you can't leave a comment "as Labs").
   // color/bg = dark-theme values, colorLight/bgLight = light-theme values.
   { name: 'Front Desk', initials: 'FD', color: '#6eb4e2', bg: 'rgba(41,128,185,0.22)', colorLight: '#2980b9', bgLight: '#e8f4fd', isPerson: false },
+  { name: 'Long Term Scheduling', initials: 'LT', color: '#5fd0a0', bg: 'rgba(30,140,100,0.22)', colorLight: '#1e8c64', bgLight: '#e2f5ec', isPerson: false },
   { name: 'Bree', initials: 'BR', color: '#d17fc2', bg: 'rgba(156,59,138,0.22)', colorLight: '#9c3b8a', bgLight: '#f9eaf7', isPerson: true },
   { name: 'Christy', initials: 'CH', color: '#64a9ec', bg: 'rgba(24,95,165,0.22)', colorLight: '#185fa5', bgLight: '#e6f1fb', isPerson: true },
   { name: 'Dr. Hodson', initials: 'DH', color: '#7e74dc', bg: 'rgba(91,79,207,0.22)', colorLight: '#5b4fcf', bgLight: '#eeedfe', isPerson: true },
@@ -4557,6 +4559,10 @@ function getStaffOrder() {
       const filtered = parsed.filter(n => allNames.includes(n));
       const extra = allNames.filter(n => !parsed.includes(n));
       staffOrder = [...filtered, ...extra];
+      if (!parsed.includes('Long Term Scheduling')) {
+        staffOrder = staffOrder.filter(n => n !== 'Long Term Scheduling');
+        staffOrder.splice(staffOrder.indexOf('Front Desk') + 1, 0, 'Long Term Scheduling');
+      }
       return staffOrder;
     }
   } catch(e) {}
@@ -4629,10 +4635,17 @@ function getVisibleCols() {
     if (saved !== null) {
       const parsed = JSON.parse(saved).map(boardName).filter(n => STAFF_NAMES.has(n));
       visibleCols = new Set(parsed); // may be empty — that's a valid "all hidden" choice
+      // Browsers with a saved column choice get Long Term Scheduling switched
+      // on once if they show Front Desk; after that their choice sticks.
+      if (!localStorage.getItem('mc_lts_added')) {
+        if (visibleCols.has('Front Desk')) { visibleCols.add('Long Term Scheduling'); saveVisibleCols(); }
+        localStorage.setItem('mc_lts_added', '1');
+      }
       return visibleCols;
     }
   } catch(e) {}
   visibleCols = new Set(STAFF.map(s => s.name)); // default: show every column
+  try { localStorage.setItem('mc_lts_added', '1'); } catch(e) {}
   return visibleCols;
 }
 function saveVisibleCols() {
@@ -5450,7 +5463,7 @@ function closeTaskModalOutside(e) {
 }
 
 // ── Kick-back modal ───────────────────────────────────────────────────────────
-// Some columns (Front Desk, Peptides, Repair & Clear/Apex, Labs) are work
+// Some columns (Front Desk, Long Term Scheduling, Peptides, Repair & Clear/Apex, Labs) are work
 // categories, not people — so when a kickback originates from one of them,
 // there's no real name attached to it otherwise. This shows an extra
 // required dropdown so whoever's actually doing it identifies themselves;
