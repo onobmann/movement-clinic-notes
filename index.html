@@ -999,14 +999,14 @@
   @container kcol (min-width: 400px) {
     .kanban-col .kanban-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(var(--kc-min, 220px), 1fr));
       align-content: start;
       gap: 10px;
       padding: 10px 12px 16px;
     }
     .kanban-col .kanban-completed-list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(var(--kc-min, 220px), 1fr));
       gap: 10px;
     }
     .kanban-col .task-section-banner,
@@ -1015,6 +1015,10 @@
       grid-column: 1 / -1;
     }
   }
+  /* Tile size follows how many Tasks columns are open (set on #kanban-cols
+     by renderKanban): one open = smallest, densest tiles; each extra open
+     column = slightly bigger tiles. zoom scales text and spacing together. */
+  #kanban-cols .task-card { zoom: var(--kc-zoom, 1); }
   /* Wide columns used to switch to bigger cards (larger text, more
      padding, 300px minimum). Removed Dec 11, 2026: a wide column now keeps
      the compact card and fits more of them across instead. */
@@ -4951,6 +4955,15 @@ async function reloadTasks() {
   if (btn) btn.classList.remove('spinning');
 }
 
+// Index = open columns - 1. min is the narrowest a tile can get before the
+// column drops to fewer tiles per row; zoom scales the tile's text/spacing.
+const TASK_TILE_SIZES = [
+  { min: 200, zoom: 0.9 },   // 1 open
+  { min: 210, zoom: 0.95 },  // 2 open
+  { min: 230, zoom: 1 },     // 3 open
+  { min: 230, zoom: 1 },     // 4 open
+  { min: 220, zoom: 1 },     // 5+ open: narrow columns, normal size
+];
 function renderKanban() {
   updateColFilterUI();
   const container = document.getElementById('kanban-cols');
@@ -4966,6 +4979,12 @@ function renderKanban() {
   // container queries — so fewer columns selected just naturally means
   // more space per column, and that space gets used automatically.
   container.className = 'kanban-cols';
+  // Tile size steps with the number of open (not minimized) columns.
+  const openCount = orderedStaff.filter(s => !getMinimizedCols().has(s.name)).length;
+  const sizing = TASK_TILE_SIZES[Math.min(Math.max(openCount, 1), TASK_TILE_SIZES.length) - 1];
+  container.style.setProperty('--kc-min', sizing.min + 'px');
+  container.style.setProperty('--kc-zoom', sizing.zoom);
+  container.dataset.open = openCount;
   container.innerHTML = orderedStaff.map(s => {
     const allColTasks = applyTaskFilters(getTasksForColumn(s.name));
     // Pinned ("bumped to top") tasks float above everything else in their
