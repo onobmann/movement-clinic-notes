@@ -2042,6 +2042,7 @@
   .tpp-tl-start { margin-top: 8px; padding: 6px 10px; font-size: var(--fs-sm); font-family: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; }
   .tpp-tl-labbtn { margin-top: 8px; padding: 6px 12px; font-size: var(--fs-sm); font-weight: 600; font-family: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; display: block; }
   .tpp-tl-labbtn:hover { border-color: var(--text-muted); }
+  .tpp-tl-labname { margin-top: 4px; font-size: var(--fs-xs); color: var(--text-muted); }
   .tpp-tl-labbtn.done { background: var(--accent); border-color: var(--accent); color: #fff; }
   .tpp-tl-start:hover { border-color: var(--text-muted); }
   .tpp-tl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: var(--fs-sm); cursor: pointer; overflow-wrap: break-word; word-break: normal; }
@@ -2710,7 +2711,7 @@
       <label class="filter-sort-toggle"><input type="checkbox" id="tpp-disc-stuck" onchange="setTppFilter('discStuck', this.checked)"> Stuck 7+ days</label>
       <label class="filter-sort-toggle"><input type="checkbox" id="tpp-disc-hide-empty" onchange="setTppFilter('discHideEmpty', this.checked)"> Hide empty stages</label>
       <select id="tpp-disc-lab" class="tpp-lab-filter" onchange="setTppFilter('discLab', this.value)" title="Show only one lab's patients">
-        <option value="">All labs</option><option value="labcorp">LabCorp</option><option value="evexia">Evexia</option>
+        <option value="">All labs</option><option value="evexia">Evexia (Cash)</option><option value="labcorp">LabCorp (Insurance)</option>
       </select>
     </div>
     <div id="tpp-disc-tray" class="pep-tray" style="display:none"></div>
@@ -2904,8 +2905,8 @@
           <label class="modal-label">Lab payment</label>
           <select id="task-lab-provider" class="modal-select">
             <option value="">Not selected</option>
-            <option value="evexia">Cash (Evexia)</option>
-            <option value="labcorp">Insurance (Lab Corp)</option>
+            <option value="evexia">Evexia (Cash)</option>
+            <option value="labcorp">LabCorp (Insurance)</option>
           </select>
         </div>
       </div>
@@ -3147,8 +3148,8 @@
     <div class="modal-body">
       <p id="tpp-lab-sub" style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:-8px"></p>
       <div class="tpp-lab-choices">
-        <button class="tpp-lab-choice" data-lab="labcorp" onclick="tppLabFinish('labcorp')">LabCorp</button>
-        <button class="tpp-lab-choice" data-lab="evexia" onclick="tppLabFinish('evexia')">Evexia</button>
+        <button class="tpp-lab-choice" data-lab="evexia" onclick="tppLabFinish('evexia')">Evexia (Cash)</button>
+        <button class="tpp-lab-choice" data-lab="labcorp" onclick="tppLabFinish('labcorp')">LabCorp (Insurance)</button>
       </div>
     </div>
     <div class="modal-footer">
@@ -4073,7 +4074,7 @@ function detoxFiltered() {
   const q = (document.getElementById('detox-search').value || '').trim().toLowerCase();
   const show = document.getElementById('detox-filter').value;
   return detoxRows.filter(p => {
-    if (q && !(p.name || '').toLowerCase().includes(q) && !(p.labOrder || '').toLowerCase().includes(q)) return false;
+    if (q && !(p.name || '').toLowerCase().includes(q) && !(p.labOrder || '').toLowerCase().includes(q) && !(TPP_LABS[p.labProvider] || '').toLowerCase().includes(q)) return false;
     if (show === 'active') return p.status !== 'hold';
     if (show === 'hold') return p.status === 'hold';
     if (show === 'dropship') return !!p.dropShip;
@@ -4132,7 +4133,7 @@ function renderDetox() {
       cell(p, 'count', p.count === null || p.count === undefined ? '<span class="detox-blank">&ndash;</span>' : String(p.count), 'detox-col-count') +
       cell(p, 'name', '<span class="detox-name">' + escapeHtml(p.name || 'Unnamed') + '</span>' + tags, 'detox-col-name' + (isPaid ? ' detox-paid' : ''), isPaid ? 'Paid' : '') +
       DETOX_STEPS.slice(0, 5).map(s => stepCell(p, s.key)).join('') +
-      cell(p, 'labOrder', p.labOrder ? escapeHtml(p.labOrder) : '<span class="detox-blank">&ndash;</span>', 'detox-col-lab' + (p.followupLabs ? ' detox-lab-flag' : ''), p.followupLabs ? 'Needs full follow-up labs' : '') +
+      cell(p, 'labOrder', (p.labProvider && TPP_LABS[p.labProvider] ? '<strong>' + TPP_LABS[p.labProvider] + '</strong>' + (p.labOrder ? '<br>' : '') : '') + (p.labOrder ? escapeHtml(p.labOrder) : (p.labProvider && TPP_LABS[p.labProvider] ? '' : '<span class="detox-blank">&ndash;</span>')), 'detox-col-lab' + (p.followupLabs ? ' detox-lab-flag' : ''), p.followupLabs ? 'Needs full follow-up labs' : '') +
       DETOX_STEPS.slice(5).map(s => stepCell(p, s.key)).join('') +
       cell(p, 'startDate', detoxIsDate(p.startDate)
         ? escapeHtml(detoxShow(p.startDate)) + '<span class="detox-ticker detox-ticker-' + detoxPhase(p) + '">' + escapeHtml(detoxTicker(p.startDate)) + '</span>'
@@ -4176,7 +4177,10 @@ function openDetoxPop(ev, id, key) {
     html += '<input type="number" min="0" max="20" class="modal-input dp-input" id="dp-count" value="' + (p.count === null || p.count === undefined ? '' : p.count) + '" onkeydown="if(event.key===\'Enter\') detoxSaveCount()">' +
       '<div class="dp-row"><button type="button" class="dp-btn" onclick="detoxSaveCount()">Save</button><button type="button" class="dp-btn" onclick="detoxSet({ count: null })">Not counted</button></div>';
   } else if (key === 'labOrder') {
-    html += '<textarea class="modal-textarea dp-input" id="dp-lab" rows="3">' + escapeHtml(p.labOrder || '') + '</textarea>' +
+    html += '<div class="tpp-ki-seg" id="dp-lab-seg">' + Object.keys(TPP_LABS).map(k =>
+        '<button type="button" class="tpp-ki-seg-btn' + (p.labProvider === k ? ' active' : '') + '" data-lab="' + k + '" onclick="detoxPickLab(this)">' + TPP_LABS[k] + '</button>'
+      ).join('') + '</div>' +
+      '<textarea class="modal-textarea dp-input" id="dp-lab" rows="3">' + escapeHtml(p.labOrder || '') + '</textarea>' +
       '<label class="dp-check"><input type="checkbox" id="dp-lab-flag"' + (p.followupLabs ? ' checked' : '') + '> Needs full follow-up labs</label>' +
       '<div class="dp-row"><button type="button" class="dp-btn" onclick="detoxSaveLab()">Save</button></div>';
   } else {
@@ -4218,7 +4222,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && detoxPopTarget) closeDetoxPop(); });
 function detoxChangeLabel(p, body) {
   const k = Object.keys(body)[0];
-  const what = k === 'name' ? 'name' : k === 'startDate' ? 'start date' : k === 'count' ? 'count' : k === 'labOrder' || k === 'followupLabs' ? 'labs' : k === 'dropShip' ? 'drop ship' : k === 'status' ? 'on hold' : detoxStepLabel(k).toLowerCase();
+  const what = k === 'name' ? 'name' : k === 'startDate' ? 'start date' : k === 'count' ? 'count' : k === 'labOrder' || k === 'labProvider' || k === 'followupLabs' ? 'labs' : k === 'dropShip' ? 'drop ship' : k === 'status' ? 'on hold' : detoxStepLabel(k).toLowerCase();
   return 'change ' + (p ? p.name : 'patient') + ' (' + what + ')';
 }
 async function detoxPatch(id, body) {
@@ -4259,6 +4263,12 @@ function detoxSaveCount() {
   if (n !== null && !(Number.isInteger(n) && n >= 0 && n <= 20)) { showToast('Count must be a whole number from 0 to 20'); return; }
   detoxSet({ count: n });
 }
+// Choosing a lab in the Labs panel only marks it; Save stores it. Click again to clear.
+function detoxPickLab(btn) {
+  const was = btn.classList.contains('active');
+  document.querySelectorAll('#dp-lab-seg .tpp-ki-seg-btn').forEach(b => b.classList.remove('active'));
+  if (!was) btn.classList.add('active');
+}
 async function detoxSaveLab() {
   if (!detoxPopTarget) return;
   const id = detoxPopTarget.id;
@@ -4266,7 +4276,10 @@ async function detoxSaveLab() {
   const body = {};
   const text = document.getElementById('dp-lab').value.trim();
   const flag = document.getElementById('dp-lab-flag').checked;
+  const chosen = document.querySelector('#dp-lab-seg .tpp-ki-seg-btn.active');
+  const provider = chosen ? chosen.getAttribute('data-lab') : '';
   if (text !== (p.labOrder || '')) body.labOrder = text;
+  if (provider !== (p.labProvider || '')) body.labProvider = provider;
   if (flag !== !!p.followupLabs) body.followupLabs = flag;
   closeDetoxPop();
   if (!Object.keys(body).length) return;
@@ -4334,7 +4347,7 @@ async function submitAddDetox() {
 }
 const detoxUndo = makeUndo({
   key: 'detox', coll: 'detox', path: '/detox/',
-  fields: ['name', 'count', 'dropShip', 'status', 'labOrder', 'followupLabs', 'startDate'].concat(DETOX_STEPS.map(s => s.key)),
+  fields: ['name', 'count', 'dropShip', 'status', 'labOrder', 'labProvider', 'followupLabs', 'startDate'].concat(DETOX_STEPS.map(s => s.key)),
   list: () => detoxRows,
   replace: r => { const i = detoxRows.findIndex(p => p.id === r.id); if (i !== -1) detoxRows[i] = r; },
   add: r => { detoxRows.push(r); detoxSort(); },
@@ -4463,7 +4476,8 @@ const TPP_PLAN_UPLOAD_STAGES = ['deep_dive_completed', 'treatment_plan_sent'];
 const TPP_PAYMENT_LABELS = { paid: 'Paid', plan: 'Payment plan' };
 // Which lab the patient's labs go through (one or the other). Both take ~3 weeks.
 // Anyone saved as the retired 'both' option shows as "Set lab" again.
-const TPP_LABS = { labcorp: 'LabCorp', evexia: 'Evexia' };
+// One set of lab names for the whole site (Tasks, Pipeline, Timeline, Detox).
+const TPP_LABS = { evexia: 'Evexia (Cash)', labcorp: 'LabCorp (Insurance)' };
 const TPP_LAB_FROM = 'labs_ordered';
 // Tiles here show the lab (or "No lab set").
 const TPP_LAB_ASK_STAGES = ['labs_ordered', 'labs_in_labcorp'];
@@ -5287,7 +5301,7 @@ async function submitComment(taskId, actingAs) {
 }
 
 function labProviderLabel(p) {
-  return p === 'evexia' ? 'Cash (Evexia)' : p === 'labcorp' ? 'Insurance (Lab Corp)' : '';
+  return TPP_LABS[p] || '';
 }
 function formatLabDate(d) {
   return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -6887,6 +6901,7 @@ function tppDescribe(body, before, updated) {
   if (body.deleteDiscoveryHistory || body.deleteFollowupHistory) return 'delete a timeline step for ' + name;
   if (body.setTimelineFollowup) return 'change ' + name + '\u2019s ' + body.setTimelineFollowup.week + '-week follow-up';
   if (body.setTimelineBinder) return 'change ' + name + '\u2019s binder status';
+  if (body.setTimelineLab) return 'change ' + name + '\u2019s week 8 and 9 lab';
   if (body.setRepairStart) return 'change ' + name + '\u2019s Repair & Clear start date';
   if (body.setTimelineStart) return 'change ' + name + '\u2019s Phase One start date';
   if (body.name !== undefined) return 'rename ' + ((before && before.name) || 'patient') + ' to ' + body.name;
@@ -7201,8 +7216,28 @@ function tppTlLabBtnHtml(patient, info) {
   const cfg = info.week === 8 ? { key: 'labs_ordered', label: 'Labs sent' } : info.week === 9 ? { key: 'labs_drawn', label: 'Labs completed' } : null;
   if (!cfg) return '';
   const done = tppTlCount(patient, info.week, cfg.key) > 0;
-  return '<button class="tpp-tl-labbtn' + (done ? ' done' : '') + '" aria-pressed="' + done + '" onclick="event.stopPropagation(); setTppTimelineProgress(\'' + patient.id + '\',' + info.week + ',\'' + cfg.key + '\',' + (done ? 0 : 1) + ')">' +
-    (done ? '&#10003; ' : '') + cfg.label + '</button>';
+  const lab = TPP_LABS[(patient.timeline || {}).labProvider];
+  return '<button class="tpp-tl-labbtn' + (done ? ' done' : '') + '" aria-pressed="' + done + '" onclick="event.stopPropagation(); tppTlLabClick(\'' + patient.id + '\',' + info.week + ',\'' + cfg.key + '\',' + (done ? 0 : 1) + ')">' +
+    (done ? '&#10003; ' : '') + cfg.label + '</button>' +
+    (lab ? '<div class="tpp-tl-labname">' + lab + '</div>' : '');
+}
+// Marking labs sent or completed asks which lab (Evexia cash or LabCorp insurance).
+// "Skip for now" still records the step; closing the popup records nothing.
+// Clicking a done button undoes it and keeps the lab choice.
+async function tppTlLabClick(patientId, week, key, count) {
+  if (count === 1) {
+    const patient = allTpp.find(p => p.id === patientId);
+    if (!patient) return;
+    const r = await tppAskLab(patient.name, (patient.timeline || {}).labProvider);
+    if (!r) return;
+    if (!r.skip && r !== (patient.timeline || {}).labProvider) {
+      if (!(await tppTlSave(patientId, { setTimelineLab: { provider: r } }, { noUndo: true }))) return;
+    }
+  }
+  setTppTimelineProgress(patientId, week, key, count);
+}
+function setTppTimelineLab(patientId, provider) {
+  return tppTlSave(patientId, { setTimelineLab: { provider: provider || '' } });
 }
 // Phase One Timeline and Repair & Clear are the same board with a different clock,
 // so one renderer draws both. `cfg` says which patients, which week, and how a
@@ -7390,7 +7425,11 @@ function renderTppDatesTab(patient, ctx) {
   const fu = '<div class="tpp-dgroup"><div class="modal-label" style="margin-bottom:8px">Follow-up appointments</div>' + followupRows +
     '<label class="tpp-tl-row" style="margin-top:6px"><input type="checkbox"' + (tl.binder ? ' checked' : '') + ' onchange="setTppTimelineBinder(\'' + id + '\', this.checked)">' +
       '<span><strong>On binder</strong><div class="tpp-tl-todo-note">CSM</div></span></label></div>';
-  return ctx === 'rc' ? rcHtml + p1 + fu : p1 + fu + rcHtml;
+  const labBtns = '<div class="tpp-ki-seg">' + Object.keys(TPP_LABS).map(k =>
+    '<button class="tpp-ki-seg-btn' + (tl.labProvider === k ? ' active' : '') + '" onclick="setTppTimelineLab(\'' + id + '\',\'' + (tl.labProvider === k ? '' : k) + '\')">' + TPP_LABS[k] + '</button>'
+  ).join('') + '</div>';
+  const labGroup = '<div class="tpp-dgroup"><div class="modal-label" style="margin-bottom:8px">Labs (weeks 8 and 9)</div>' + labBtns + '</div>';
+  return ctx === 'rc' ? rcHtml + p1 + fu + labGroup : p1 + fu + labGroup + rcHtml;
 }
 // -- Drag helpers (shared) ----------------------------------------------------
 function tppMarkDragging(e) {
