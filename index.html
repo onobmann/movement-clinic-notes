@@ -979,7 +979,8 @@
   .kanban-col {
     flex: 1 1 220px;
     min-width: 220px;
-    max-width: 1180px;
+    /* No width cap: a column with the room to spare shows more cards side
+       by side instead of leaving empty space at the sides of the board. */
     container-type: inline-size;
     container-name: kcol;
     background: var(--surface2);
@@ -1008,7 +1009,9 @@
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
       gap: 14px;
     }
-    .kanban-col .task-section-banner {
+    .kanban-col .task-section-banner,
+    .kanban-col .kanban-completed-wrap,
+    .kanban-col .kanban-empty {
       grid-column: 1 / -1;
     }
   }
@@ -1612,6 +1615,16 @@
     gap: 8px;
     padding-bottom: 4px;
   }
+  .kanban-empty {
+    text-align: center;
+    padding: 12px;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+  .kanban-empty-sm { padding: 14px 8px; font-size: var(--fs-xs); line-height: normal; }
+  /* A finished task no longer needs the red "Most Important" treatment. */
+  .task-card.completed.pinned { border-color: var(--border); box-shadow: none; }
   .task-section-banner {
     font-size: var(--fs-xs);
     font-weight: 700;
@@ -5019,7 +5032,10 @@ function renderKanban() {
     // section; sort() is stable so it doesn't disturb ordering otherwise.
     const openTasks = allColTasks.filter(t => !t.completed)
       .slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-    const doneTasks = allColTasks.filter(t => t.completed);
+    // Completed: one list (no Patient / Admin split), most recently checked
+    // off first. Tasks have no completedAt, so the last change time stands in.
+    const doneTasks = allColTasks.filter(t => t.completed)
+      .slice().sort((a, b) => taskDoneTime(b).localeCompare(taskDoneTime(a)));
     // Tasks currently sitting here because they got kicked back from
     // whoever they're normally assigned to — worth flagging separately
     // from this person's own open count.
@@ -5071,20 +5087,23 @@ function renderKanban() {
         </div>
         <div class="kanban-cards">
           ${openTasks.length === 0
-            ? `<div style="text-align:center;padding:20px 12px;color:var(--text-muted);font-size:var(--fs-sm);line-height:1.6">${(taskPriorityFilter !== 'all' || taskDueFilter !== 'all' || taskPatientSearch.trim()) ? 'No tasks match your filters' : 'No tasks yet'}</div>`
+            ? `<div class="kanban-empty">${(taskPriorityFilter !== 'all' || taskDueFilter !== 'all' || taskPatientSearch.trim()) ? 'No tasks match your filters' : 'No tasks yet'}</div>`
             : renderGroupedTaskCards(openTasks, s.name)}
           ${(doneTasks.length > 0 || !tasksCompletedLoaded) ? `
           <div class="kanban-completed-wrap">
             <button class="kanban-completed-toggle ${isOpen ? 'open' : ''}" onclick="toggleCompletedSection('${escapeHtml(s.name)}')">
               ${chevronSvg} Completed${tasksCompletedLoaded ? ' (' + doneTasks.length + ')' : ''}
             </button>
-            ${isOpen ? `<div class="kanban-completed-list">${tasksCompletedLoaded ? renderGroupedTaskCards(doneTasks, s.name) : '<div style="padding:10px 12px;color:var(--text-muted);font-size:var(--fs-sm)">Loading…</div>'}</div>` : ''}
+            ${isOpen ? `<div class="kanban-completed-list">${tasksCompletedLoaded ? doneTasks.map(t => renderTaskCard(t, s.name)).join('') : '<div style="padding:10px 12px;color:var(--text-muted);font-size:var(--fs-sm)">Loading…</div>'}</div>` : ''}
           </div>` : ''}
         </div>
       </div>`;
   }).join('');
 }
 
+function taskDoneTime(t) {
+  return String(t.completedAt || t.updatedAt || t.createdAt || '');
+}
 // A task counts as a "patient task" only if a patient name/initials was
 // actually entered on it — no patient means it defaults to Admin.
 function isPatientTask(t) {
@@ -5121,7 +5140,7 @@ function renderTaskCard(t, actingAs) {
   const priLabel = pri === 'high' ? 'High' : pri === 'low' ? 'Low' : 'Medium';
   return `
     <div class="task-card card-pri-${pri} ${t.completed ? 'completed' : ''} ${t.pinned ? 'pinned' : ''}" id="card-${t.id}-${escapeHtml(actingAs).replace(/[^a-zA-Z0-9]/g,'')}" title="${priLabel} priority">
-      ${t.pinned ? `<div class="pin-badge">❗ Most Important</div>` : ''}
+      ${t.pinned && !t.completed ? `<div class="pin-badge">❗ Most Important</div>` : ''}
       ${kickedToMe ? `<div class="duplicate-tag" title="Originally assigned to ${escapeHtml(owner)} — it's on your board now because of a kickback">Kicked back from ${escapeHtml(owner)}'s board</div>` : ''}
       ${renderKickbackBanner(t, actingAs, otherParty)}
       <div class="task-card-top">
@@ -5380,6 +5399,8 @@ async function toggleTaskComplete(id, actingAs) {
   const prevResolved = task.resolved;
   const prevThread = task.thread;
   task.completed = newVal;
+  const prevUpdatedAt = task.updatedAt;
+  task.updatedAt = new Date().toISOString();
   if (shouldAutoResolve) task.resolved = true;
   renderKanban();
   if (newVal) fireConfetti();
@@ -5401,6 +5422,7 @@ async function toggleTaskComplete(id, actingAs) {
     }
   } catch (err) {
     task.completed = !newVal; // revert
+    task.updatedAt = prevUpdatedAt;
     task.resolved = prevResolved;
     task.thread = prevThread;
     renderKanban();
@@ -7551,7 +7573,7 @@ function renderTppDiscoveryBoard() {
           '<span class="kanban-col-count">' + cards.length + '</span>' +
         '</div>' +
         (stage.sub && !collapse ? '<div class="tpp-col-sub">' + escapeHtml(stage.sub) + '</div>' : '') +
-        '<div class="kanban-cards">' + (cardsHtml || (filtersActive && !collapse ? '<div style="text-align:center;padding:14px 8px;color:var(--text-muted);font-size:var(--fs-xs)">No matches</div>' : '')) + '</div>' +
+        '<div class="kanban-cards">' + (cardsHtml || (filtersActive && !collapse ? '<div class="kanban-empty kanban-empty-sm">No matches</div>' : '')) + '</div>' +
       '</div>';
   }).join('');
   container.innerHTML = html || '<div style="padding:40px 20px;color:var(--text-muted);font-size:var(--fs-md)">No patients match these filters.</div>';
@@ -7718,7 +7740,7 @@ function renderTppFollowupBoard() {
         '<span class="kanban-col-count">' + between.length + '</span>' +
         '<span class="tpp-col-hint">Between rounds</span>' +
       '</div>' +
-      '<div class="kanban-cards">' + (betweenHtml || '<div style="text-align:center;padding:14px 8px;color:var(--text-muted);font-size:var(--fs-xs)">Nobody waiting</div>') + '</div>' +
+      '<div class="kanban-cards">' + (betweenHtml || '<div class="kanban-empty kanban-empty-sm">Nobody waiting</div>') + '</div>' +
     '</div>';
 
   // -- Round stage columns
